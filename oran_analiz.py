@@ -1,7 +1,3 @@
-from oddsportal_engine import (
-    oddsportal_aday_maclari_getir,
-    oddsportal_mac_oranlarini_cek,
-)
 import streamlit as st
 
 st.set_page_config(
@@ -10,12 +6,16 @@ st.set_page_config(
     layout="centered",
 )
 
-if "op_aday_maclar" not in st.session_state:
-  st.session_state.op_aday_maclar = []
-if "op_arama_mesaji" not in st.session_state:
-  st.session_state.op_arama_mesaji = None
-if "oran_cekme_durumu" not in st.session_state:
-  st.session_state.oran_cekme_durumu = None
+if "aday_maclar" not in st.session_state:
+  st.session_state.aday_maclar = []
+if "secili_mac_id" not in st.session_state:
+  st.session_state.secili_mac_id = None
+if "onaylanan_mac_id" not in st.session_state:
+  st.session_state.onaylanan_mac_id = None
+if "arama_mesaji" not in st.session_state:
+  st.session_state.arama_mesaji = None
+if "oran_cek_mesaji" not in st.session_state:
+  st.session_state.oran_cek_mesaji = None
 if "oran_form_degerleri" not in st.session_state:
   st.session_state.oran_form_degerleri = {
       "ms1": 0.0,
@@ -31,6 +31,42 @@ if "oran_form_degerleri" not in st.session_state:
       "kg_yok": 0.0,
       "h1": 0.0,
   }
+
+
+def takim_aday_maclarini_ara(takim_adi_sorgu, limit=5):
+  """
+    Seçilecek oran kaynağına göre aday maç listesi döndürecek yer tutucu.
+    Dönüş formatı: (durum, mesaj, aday_listesi)
+    durum: 'ok' | 'info' | 'warning' | 'error'
+    aday_listesi elemanları: id, ev_adi, dep_adi, lig_adi, mac_zamani
+    """
+  q = (takim_adi_sorgu or "").strip()
+  if len(q) < 2:
+    return "warning", "⚠️ Lütfen en az 2 harfli bir takım adı girin.", []
+  return (
+      "info",
+      (
+          f"ℹ️ '{q}' için maç arama hazır; oran çekme kaynağı bağlandığında"
+          " aday maçlar burada listelenecek."
+      ),
+      [],
+  )
+
+
+def oranlari_otomatik_cek(mac_bilgi):
+  """
+    Onaylanan maç için seçilen kaynaktan oranları çekecek yer tutucu.
+    Dönüş formatı: (durum, mesaj, oran_sozlugu)
+    """
+  return (
+      "info",
+      (
+          f"ℹ️ {mac_bilgi['ev_adi']} vs {mac_bilgi['dep_adi']} için otomatik"
+          " oran çekme kaynağı henüz bağlanmadı; oranları aşağıdan manuel"
+          " girebilirsin."
+      ),
+      {},
+  )
 
 
 def oranlari_analiz_et_ve_oner(oranlar):
@@ -288,122 +324,189 @@ st.markdown(
     unsafe_allow_html=True,
 )
 st.caption(
-    "Takımı ara, maçı seç ve oranları çek; sistem kurumun verdiği %"
-    " ihtimalleri ve en güvenilir tercihleri gerekçeleriyle çıkarsın."
+    "Takımı ara, maçı seç ve oranları analiz et; sistem kurumun verdiği %"
+    " ihtimalleri ve en güvenilir tercihleri çıkarsın."
 )
 
-# 1. ADIM: Takım arama
-with st.form("oran_takim_arama_formu"):
+# 1. ADIM: Takım arayıp aday maçları bulma
+with st.form("arama_formu"):
   takim_input = st.text_input(
-      "Takım Adı Girin", placeholder="Örn: Chelsea, Arsenal, Galatasaray..."
+      "Takım Adı Girin", placeholder="Örn: Galatasaray, Beşiktaş, Jong AZ..."
   )
-  ara_btn = st.form_submit_button(
+  ara_buton = st.form_submit_button(
       "🔍 Maçı Bul", use_container_width=True, type="primary"
   )
 
-if ara_btn:
-  st.session_state.op_aday_maclar = []
-  st.session_state.op_arama_mesaji = None
-  st.session_state.oran_cekme_durumu = None
+if ara_buton:
+  st.session_state.onaylanan_mac_id = None
+  st.session_state.aday_maclar = []
+  st.session_state.secili_mac_id = None
+  st.session_state.arama_mesaji = None
+  st.session_state.oran_cek_mesaji = None
 
   if not takim_input or len(takim_input.strip()) < 2:
-    st.session_state.op_arama_mesaji = (
+    st.session_state.arama_mesaji = (
         "warning",
         "⚠️ Lütfen en az 2 harfli bir takım adı girin.",
     )
   else:
-    with st.spinner("Maçlar aranıyor..."):
-      durum, msg, adaylar = oddsportal_aday_maclari_getir(takim_input, limit=5)
+    with st.spinner("Takım maçları taranıyor..."):
+      durum, mesaj, adaylar = takim_aday_maclarini_ara(takim_input, limit=5)
       if durum != "ok":
-        st.session_state.op_arama_mesaji = (durum, msg)
+        st.session_state.arama_mesaji = (durum, mesaj)
       else:
-        st.session_state.op_aday_maclar = adaylar
+        st.session_state.aday_maclar = adaylar
+        st.session_state.secili_mac_id = adaylar[0]["id"]
 
-if st.session_state.op_arama_mesaji:
-  om_durum, om_icerik = st.session_state.op_arama_mesaji
-  if om_durum == "error":
-    st.error(om_icerik)
-  elif om_durum == "warning":
-    st.warning(om_icerik)
+if st.session_state.arama_mesaji:
+  m_durum, m_icerik = st.session_state.arama_mesaji
+  if m_durum == "error":
+    st.error(m_icerik)
+  elif m_durum == "warning":
+    st.warning(m_icerik)
   else:
-    st.info(om_icerik)
+    st.info(m_icerik)
 
-# 2. ADIM: Aday maç seçimi ve oran çekme
-if st.session_state.op_aday_maclar:
-  adaylar = st.session_state.op_aday_maclar
-  st.markdown("#### 🎯 Oranlarını çekmek istediğiniz maçı seçin:")
+# 2. ADIM: Aday maçları gösterip seçilen maçı onaylama ve oran çekme
+secilen_mac_bilgi = None
+if st.session_state.aday_maclar:
+  adaylar = st.session_state.aday_maclar
+  st.markdown("#### 🎯 Analiz etmek istediğiniz maçı seçin:")
 
-  secenek_map = {f"{m['baslik']} ({m['lig']})": m["url"] for m in adaylar}
-  secili_etiket = st.radio("Bulunan maçlar:", list(secenek_map.keys()), index=0)
-  secilen_mac_id = secenek_map[secili_etiket]
+  if len(adaylar) > 1:
+    secenek_map = {
+        f"{m['ev_adi']} vs {m['dep_adi']} ({m['lig_adi']} • {m['mac_zamani']})": (
+            m["id"]
+        )
+        for m in adaylar
+    }
+    secili_etiket = st.radio(
+        "Bulunan maçlar:", list(secenek_map.keys()), index=0
+    )
+    aktif_mac_id = secenek_map[secili_etiket]
+    secilen_mac = next(m for m in adaylar if m["id"] == aktif_mac_id)
+  else:
+    secilen_mac = adaylar[0]
+
+  if st.session_state.secili_mac_id != secilen_mac["id"]:
+    st.session_state.secili_mac_id = secilen_mac["id"]
+    st.session_state.onaylanan_mac_id = None
+    st.session_state.oran_cek_mesaji = None
+
+  st.markdown(
+      f"""
+      <div style="background:#0f172a; color:#ffffff; border-radius:12px; padding:14px; margin:8px 0 12px 0;">
+        <div style="font-size:12px; color:#94a3b8; margin-bottom:4px;">🏆 {secilen_mac['lig_adi']} • 🕒 {secilen_mac['mac_zamani']}</div>
+        <div style="font-size:17px; font-weight:800;">🏠 {secilen_mac['ev_adi']} <span style="color:#38bdf8;">vs</span> ✈️ {secilen_mac['dep_adi']}</div>
+      </div>
+      """,
+      unsafe_allow_html=True,
+  )
 
   if st.button(
-      "📥 Seçili Maçın Oranlarını Çek",
+      "✅ Bu Maçı Onayla ve Oranları Çek",
       use_container_width=True,
       type="primary",
   ):
-    with st.spinner("Oranlar çekiliyor..."):
-      ok_o, msg_o, cekilen = oddsportal_mac_oranlarini_cek(secilen_mac_id)
-      st.session_state.oran_cekme_durumu = (ok_o, msg_o)
-      if ok_o and isinstance(cekilen, dict):
-        for k, v in cekilen.items():
-          if k in st.session_state.oran_form_degerleri and v is not None:
-            st.session_state.oran_form_degerleri[k] = float(v)
+    st.session_state.onaylanan_mac_id = secilen_mac["id"]
+    with st.spinner("Maç oranları çekiliyor..."):
+      c_durum, c_mesaj, cekilen_oranlar = oranlari_otomatik_cek(secilen_mac)
+      st.session_state.oran_cek_mesaji = (c_durum, c_mesaj)
+      if isinstance(cekilen_oranlar, dict) and cekilen_oranlar:
+        for anahtar, deger in cekilen_oranlar.items():
+          if (
+              anahtar in st.session_state.oran_form_degerleri
+              and deger is not None
+          ):
+            st.session_state.oran_form_degerleri[anahtar] = float(deger)
 
-if st.session_state.oran_cekme_durumu:
-  ok_o, msg_o = st.session_state.oran_cekme_durumu
-  if ok_o:
-    st.success(msg_o)
+  if st.session_state.onaylanan_mac_id == secilen_mac["id"]:
+    secilen_mac_bilgi = secilen_mac
+
+if st.session_state.oran_cek_mesaji:
+  oc_durum, oc_icerik = st.session_state.oran_cek_mesaji
+  if oc_durum == "error":
+    st.error(oc_icerik)
+  elif oc_durum == "warning":
+    st.warning(oc_icerik)
   else:
-    st.info(msg_o)
+    st.info(oc_icerik)
 
 # 3. ADIM: Oran Olasılık Hesaplayıcı ve Güvenilir Bahis Öneri Motoru
-fv = st.session_state.oran_form_degerleri
+form_vals = st.session_state.oran_form_degerleri
 
 with st.form("oran_yorum_formu"):
   c1, c2, c3 = st.columns(3)
   with c1:
     o_ms1 = st.number_input(
-        "MS 1", value=fv["ms1"], min_value=0.0, step=0.01, format="%.2f"
+        "MS 1", min_value=0.0, value=form_vals["ms1"], step=0.01, format="%.2f"
     )
     o_ev15 = st.number_input(
-        "Ev 1.5 Üst", value=fv["ev15"], min_value=0.0, step=0.01, format="%.2f"
+        "Ev 1.5 Üst",
+        min_value=0.0,
+        value=form_vals["ev15"],
+        step=0.01,
+        format="%.2f",
     )
     o_iy05 = st.number_input(
-        "İY 0.5 Üst", value=fv["iy05"], min_value=0.0, step=0.01, format="%.2f"
+        "İY 0.5 Üst",
+        min_value=0.0,
+        value=form_vals["iy05"],
+        step=0.01,
+        format="%.2f",
     )
     o_kg_var = st.number_input(
-        "KG Var", value=fv["kg_var"], min_value=0.0, step=0.01, format="%.2f"
+        "KG Var",
+        min_value=0.0,
+        value=form_vals["kg_var"],
+        step=0.01,
+        format="%.2f",
     )
   with c2:
     o_ms0 = st.number_input(
-        "MS 0", value=fv["ms0"], min_value=0.0, step=0.01, format="%.2f"
+        "MS 0", min_value=0.0, value=form_vals["ms0"], step=0.01, format="%.2f"
     )
     o_dep15 = st.number_input(
         "Dep 1.5 Üst",
-        value=fv["dep15"],
         min_value=0.0,
+        value=form_vals["dep15"],
         step=0.01,
         format="%.2f",
     )
     o_iy1 = st.number_input(
-        "İY 1", value=fv["iy1"], min_value=0.0, step=0.01, format="%.2f"
+        "İY 1", min_value=0.0, value=form_vals["iy1"], step=0.01, format="%.2f"
     )
     o_kg_yok = st.number_input(
-        "KG Yok", value=fv["kg_yok"], min_value=0.0, step=0.01, format="%.2f"
+        "KG Yok",
+        min_value=0.0,
+        value=form_vals["kg_yok"],
+        step=0.01,
+        format="%.2f",
     )
   with c3:
     o_ms2 = st.number_input(
-        "MS 2", value=fv["ms2"], min_value=0.0, step=0.01, format="%.2f"
+        "MS 2", min_value=0.0, value=form_vals["ms2"], step=0.01, format="%.2f"
     )
     o_ust25 = st.number_input(
-        "2.5 Üst", value=fv["ust25"], min_value=0.0, step=0.01, format="%.2f"
+        "2.5 Üst",
+        min_value=0.0,
+        value=form_vals["ust25"],
+        step=0.01,
+        format="%.2f",
     )
     o_ust35 = st.number_input(
-        "3.5 Üst", value=fv["ust35"], min_value=0.0, step=0.01, format="%.2f"
+        "3.5 Üst",
+        min_value=0.0,
+        value=form_vals["ust35"],
+        step=0.01,
+        format="%.2f",
     )
     o_h1 = st.number_input(
-        "Handikap 1", value=fv["h1"], min_value=0.0, step=0.01, format="%.2f"
+        "Handikap 1",
+        min_value=0.0,
+        value=form_vals["h1"],
+        step=0.01,
+        format="%.2f",
     )
 
   yorumla_btn = st.form_submit_button(
@@ -441,5 +544,10 @@ if yorumla_btn:
       "iy1": o_iy1 if o_iy1 > 1.0 else None,
       "h1": o_h1 if o_h1 > 1.0 else None,
   }
+  if secilen_mac_bilgi:
+    st.markdown(
+        f"<div style='font-size:14px; font-weight:700; margin-top:8px;'>⚽ {secilen_mac_bilgi['ev_adi']} vs {secilen_mac_bilgi['dep_adi']}</div>",
+        unsafe_allow_html=True,
+    )
   sonuc_html = oranlari_analiz_et_ve_oner(girilen_oranlar)
   st.markdown(sonuc_html, unsafe_allow_html=True)
