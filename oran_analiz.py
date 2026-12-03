@@ -1,3 +1,4 @@
+from fotmob_engine import takim_aday_maclarini_getir
 import streamlit as st
 
 st.set_page_config(
@@ -5,6 +6,15 @@ st.set_page_config(
     page_icon="⚖️",
     layout="centered",
 )
+
+if "aday_maclar" not in st.session_state:
+  st.session_state.aday_maclar = []
+if "secili_mac_id" not in st.session_state:
+  st.session_state.secili_mac_id = None
+if "onaylanan_mac_id" not in st.session_state:
+  st.session_state.onaylanan_mac_id = None
+if "arama_mesaji" not in st.session_state:
+  st.session_state.arama_mesaji = None
 
 
 def oranlari_analiz_et_ve_oner(oranlar):
@@ -266,6 +276,90 @@ st.caption(
     " tercihleri gerekçeleriyle çıkarsın."
 )
 
+# 1. ADIM: Takım arayıp gelecek 5 maçı bulma
+with st.form("arama_formu"):
+  takim_input = st.text_input(
+      "Takım Adı Girin", placeholder="Örn: Galatasaray, Beşiktaş, Jong AZ..."
+  )
+  ara_buton = st.form_submit_button(
+      "🔍 Maçı Bul", use_container_width=True, type="primary"
+  )
+
+if ara_buton:
+  st.session_state.onaylanan_mac_id = None
+  st.session_state.aday_maclar = []
+  st.session_state.secili_mac_id = None
+  st.session_state.arama_mesaji = None
+
+  if not takim_input or len(takim_input.strip()) < 2:
+    st.session_state.arama_mesaji = (
+        "warning",
+        "⚠️ Lütfen en az 2 harfli bir takım adı girin.",
+    )
+  else:
+    with st.spinner("Takım fikstürü ve gelecek maçları taranıyor..."):
+      durum, mesaj, adaylar = takim_aday_maclarini_getir(takim_input, limit=5)
+      if durum != "ok":
+        st.session_state.arama_mesaji = (durum, mesaj)
+      else:
+        st.session_state.aday_maclar = adaylar
+        st.session_state.secili_mac_id = adaylar[0]["id"]
+
+if st.session_state.arama_mesaji:
+  m_durum, m_icerik = st.session_state.arama_mesaji
+  if m_durum == "error":
+    st.error(m_icerik)
+  elif m_durum == "warning":
+    st.warning(m_icerik)
+  else:
+    st.info(m_icerik)
+
+# 2. ADIM: Gelecek maçları gösterip seçilen maçı onaylama
+secilen_mac_bilgi = None
+if st.session_state.aday_maclar:
+  adaylar = st.session_state.aday_maclar
+  st.markdown("#### 🎯 Analiz etmek istediğiniz maçı seçin:")
+
+  if len(adaylar) > 1:
+    secenek_map = {
+        f"{m['ev_adi']} vs {m['dep_adi']} ({m['lig_adi']} • {m['mac_zamani']})": (
+            m["id"]
+        )
+        for m in adaylar
+    }
+    secili_etiket = st.radio(
+        "Gelecek maçlar:", list(secenek_map.keys()), index=0
+    )
+    aktif_mac_id = secenek_map[secili_etiket]
+    secilen_mac = next(m for m in adaylar if m["id"] == aktif_mac_id)
+  else:
+    secilen_mac = adaylar[0]
+
+  if st.session_state.secili_mac_id != secilen_mac["id"]:
+    st.session_state.secili_mac_id = secilen_mac["id"]
+    st.session_state.onaylanan_mac_id = None
+
+  st.markdown(
+      f"""
+      <div style="background:#0f172a; color:#ffffff; border-radius:12px; padding:14px; margin:8px 0 12px 0;">
+        <div style="font-size:12px; color:#94a3b8; margin-bottom:4px;">🏆 {secilen_mac['lig_adi']} • 🕒 {secilen_mac['mac_zamani']}</div>
+        <div style="font-size:17px; font-weight:800;">🏠 {secilen_mac['ev_adi']} <span style="color:#38bdf8;">vs</span> ✈️ {secilen_mac['dep_adi']}</div>
+      </div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  if st.button(
+      "✅ Bu Maçı Onayla ve Analiz Et",
+      use_container_width=True,
+      type="primary",
+  ):
+    st.session_state.onaylanan_mac_id = secilen_mac["id"]
+
+  if st.session_state.onaylanan_mac_id == secilen_mac["id"]:
+    secilen_mac_bilgi = secilen_mac
+
+# 3. ADIM: Oran Olasılık Hesaplayıcı ve Güvenilir Bahis Öneri Motoru
 with st.form("oran_yorum_formu"):
   c1, c2, c3 = st.columns(3)
   with c1:
@@ -321,5 +415,10 @@ if yorumla_btn:
       "iy1": o_iy1 if o_iy1 > 1.0 else None,
       "h1": o_h1 if o_h1 > 1.0 else None,
   }
+  if secilen_mac_bilgi:
+    st.markdown(
+        f"<div style='font-size:14px; font-weight:700; margin-top:8px;'>⚽ {secilen_mac_bilgi['ev_adi']} vs {secilen_mac_bilgi['dep_adi']}</div>",
+        unsafe_allow_html=True,
+    )
   sonuc_html = oranlari_analiz_et_ve_oner(girilen_oranlar)
   st.markdown(sonuc_html, unsafe_allow_html=True)
