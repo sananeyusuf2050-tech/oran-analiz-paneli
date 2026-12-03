@@ -1,4 +1,3 @@
-from fotmob_engine import takim_aday_maclarini_getir
 import streamlit as st
 
 st.set_page_config(
@@ -15,6 +14,59 @@ if "onaylanan_mac_id" not in st.session_state:
   st.session_state.onaylanan_mac_id = None
 if "arama_mesaji" not in st.session_state:
   st.session_state.arama_mesaji = None
+if "oran_cek_mesaji" not in st.session_state:
+  st.session_state.oran_cek_mesaji = None
+if "oran_form_degerleri" not in st.session_state:
+  st.session_state.oran_form_degerleri = {
+      "ms1": 0.0,
+      "ms0": 0.0,
+      "ms2": 0.0,
+      "ev15": 0.0,
+      "dep15": 0.0,
+      "ust25": 0.0,
+      "iy05": 0.0,
+      "iy1": 0.0,
+      "ust35": 0.0,
+      "kg_var": 0.0,
+      "kg_yok": 0.0,
+      "h1": 0.0,
+  }
+
+
+def takim_aday_maclarini_ara(takim_adi_sorgu, limit=5):
+  """
+    Seçilecek oran kaynağına göre aday maç listesi döndürecek yer tutucu.
+    Dönüş formatı: (durum, mesaj, aday_listesi)
+    durum: 'ok' | 'info' | 'warning' | 'error'
+    aday_listesi elemanları: id, ev_adi, dep_adi, lig_adi, mac_zamani
+    """
+  q = (takim_adi_sorgu or "").strip()
+  if len(q) < 2:
+    return "warning", "⚠️ Lütfen en az 2 harfli bir takım adı girin.", []
+  return (
+      "info",
+      (
+          f"ℹ️ '{q}' için maç arama hazır; oran çekme kaynağı bağlandığında"
+          " aday maçlar burada listelenecek."
+      ),
+      [],
+  )
+
+
+def oranlari_otomatik_cek(mac_bilgi):
+  """
+    Onaylanan maç için seçilen kaynaktan oranları çekecek yer tutucu.
+    Dönüş formatı: (durum, mesaj, oran_sozlugu)
+    """
+  return (
+      "info",
+      (
+          f"ℹ️ {mac_bilgi['ev_adi']} vs {mac_bilgi['dep_adi']} için otomatik"
+          " oran çekme kaynağı henüz bağlanmadı; oranları aşağıdan manuel"
+          " girebilirsin."
+      ),
+      {},
+  )
 
 
 def oranlari_analiz_et_ve_oner(oranlar):
@@ -272,11 +324,11 @@ st.markdown(
     unsafe_allow_html=True,
 )
 st.caption(
-    "Oranları gir; sistem kurumun verdiği % ihtimalleri ve en güvenilir"
-    " tercihleri gerekçeleriyle çıkarsın."
+    "Takımı ara, maçı seç ve oranları analiz et; sistem kurumun verdiği %"
+    " ihtimalleri ve en güvenilir tercihleri çıkarsın."
 )
 
-# 1. ADIM: Takım arayıp gelecek 5 maçı bulma
+# 1. ADIM: Takım arayıp aday maçları bulma
 with st.form("arama_formu"):
   takim_input = st.text_input(
       "Takım Adı Girin", placeholder="Örn: Galatasaray, Beşiktaş, Jong AZ..."
@@ -290,6 +342,7 @@ if ara_buton:
   st.session_state.aday_maclar = []
   st.session_state.secili_mac_id = None
   st.session_state.arama_mesaji = None
+  st.session_state.oran_cek_mesaji = None
 
   if not takim_input or len(takim_input.strip()) < 2:
     st.session_state.arama_mesaji = (
@@ -297,8 +350,8 @@ if ara_buton:
         "⚠️ Lütfen en az 2 harfli bir takım adı girin.",
     )
   else:
-    with st.spinner("Takım fikstürü ve gelecek maçları taranıyor..."):
-      durum, mesaj, adaylar = takim_aday_maclarini_getir(takim_input, limit=5)
+    with st.spinner("Takım maçları taranıyor..."):
+      durum, mesaj, adaylar = takim_aday_maclarini_ara(takim_input, limit=5)
       if durum != "ok":
         st.session_state.arama_mesaji = (durum, mesaj)
       else:
@@ -314,7 +367,7 @@ if st.session_state.arama_mesaji:
   else:
     st.info(m_icerik)
 
-# 2. ADIM: Gelecek maçları gösterip seçilen maçı onaylama
+# 2. ADIM: Aday maçları gösterip seçilen maçı onaylama ve oran çekme
 secilen_mac_bilgi = None
 if st.session_state.aday_maclar:
   adaylar = st.session_state.aday_maclar
@@ -328,7 +381,7 @@ if st.session_state.aday_maclar:
         for m in adaylar
     }
     secili_etiket = st.radio(
-        "Gelecek maçlar:", list(secenek_map.keys()), index=0
+        "Bulunan maçlar:", list(secenek_map.keys()), index=0
     )
     aktif_mac_id = secenek_map[secili_etiket]
     secilen_mac = next(m for m in adaylar if m["id"] == aktif_mac_id)
@@ -338,6 +391,7 @@ if st.session_state.aday_maclar:
   if st.session_state.secili_mac_id != secilen_mac["id"]:
     st.session_state.secili_mac_id = secilen_mac["id"]
     st.session_state.onaylanan_mac_id = None
+    st.session_state.oran_cek_mesaji = None
 
   st.markdown(
       f"""
@@ -350,48 +404,109 @@ if st.session_state.aday_maclar:
   )
 
   if st.button(
-      "✅ Bu Maçı Onayla ve Analiz Et",
+      "✅ Bu Maçı Onayla ve Oranları Çek",
       use_container_width=True,
       type="primary",
   ):
     st.session_state.onaylanan_mac_id = secilen_mac["id"]
+    with st.spinner("Maç oranları çekiliyor..."):
+      c_durum, c_mesaj, cekilen_oranlar = oranlari_otomatik_cek(secilen_mac)
+      st.session_state.oran_cek_mesaji = (c_durum, c_mesaj)
+      if isinstance(cekilen_oranlar, dict) and cekilen_oranlar:
+        for anahtar, deger in cekilen_oranlar.items():
+          if (
+              anahtar in st.session_state.oran_form_degerleri
+              and deger is not None
+          ):
+            st.session_state.oran_form_degerleri[anahtar] = float(deger)
 
   if st.session_state.onaylanan_mac_id == secilen_mac["id"]:
     secilen_mac_bilgi = secilen_mac
 
+if st.session_state.oran_cek_mesaji:
+  oc_durum, oc_icerik = st.session_state.oran_cek_mesaji
+  if oc_durum == "error":
+    st.error(oc_icerik)
+  elif oc_durum == "warning":
+    st.warning(oc_icerik)
+  else:
+    st.info(oc_icerik)
+
 # 3. ADIM: Oran Olasılık Hesaplayıcı ve Güvenilir Bahis Öneri Motoru
+form_vals = st.session_state.oran_form_degerleri
+
 with st.form("oran_yorum_formu"):
   c1, c2, c3 = st.columns(3)
   with c1:
-    o_ms1 = st.number_input("MS 1", min_value=0.0, step=0.01, format="%.2f")
+    o_ms1 = st.number_input(
+        "MS 1", min_value=0.0, value=form_vals["ms1"], step=0.01, format="%.2f"
+    )
     o_ev15 = st.number_input(
-        "Ev 1.5 Üst", min_value=0.0, step=0.01, format="%.2f"
+        "Ev 1.5 Üst",
+        min_value=0.0,
+        value=form_vals["ev15"],
+        step=0.01,
+        format="%.2f",
     )
     o_iy05 = st.number_input(
-        "İY 0.5 Üst", min_value=0.0, step=0.01, format="%.2f"
+        "İY 0.5 Üst",
+        min_value=0.0,
+        value=form_vals["iy05"],
+        step=0.01,
+        format="%.2f",
     )
     o_kg_var = st.number_input(
-        "KG Var", min_value=0.0, step=0.01, format="%.2f"
+        "KG Var",
+        min_value=0.0,
+        value=form_vals["kg_var"],
+        step=0.01,
+        format="%.2f",
     )
   with c2:
-    o_ms0 = st.number_input("MS 0", min_value=0.0, step=0.01, format="%.2f")
-    o_dep15 = st.number_input(
-        "Dep 1.5 Üst", min_value=0.0, step=0.01, format="%.2f"
+    o_ms0 = st.number_input(
+        "MS 0", min_value=0.0, value=form_vals["ms0"], step=0.01, format="%.2f"
     )
-    o_iy1 = st.number_input("İY 1", min_value=0.0, step=0.01, format="%.2f")
+    o_dep15 = st.number_input(
+        "Dep 1.5 Üst",
+        min_value=0.0,
+        value=form_vals["dep15"],
+        step=0.01,
+        format="%.2f",
+    )
+    o_iy1 = st.number_input(
+        "İY 1", min_value=0.0, value=form_vals["iy1"], step=0.01, format="%.2f"
+    )
     o_kg_yok = st.number_input(
-        "KG Yok", min_value=0.0, step=0.01, format="%.2f"
+        "KG Yok",
+        min_value=0.0,
+        value=form_vals["kg_yok"],
+        step=0.01,
+        format="%.2f",
     )
   with c3:
-    o_ms2 = st.number_input("MS 2", min_value=0.0, step=0.01, format="%.2f")
+    o_ms2 = st.number_input(
+        "MS 2", min_value=0.0, value=form_vals["ms2"], step=0.01, format="%.2f"
+    )
     o_ust25 = st.number_input(
-        "2.5 Üst", min_value=0.0, step=0.01, format="%.2f"
+        "2.5 Üst",
+        min_value=0.0,
+        value=form_vals["ust25"],
+        step=0.01,
+        format="%.2f",
     )
     o_ust35 = st.number_input(
-        "3.5 Üst", min_value=0.0, step=0.01, format="%.2f"
+        "3.5 Üst",
+        min_value=0.0,
+        value=form_vals["ust35"],
+        step=0.01,
+        format="%.2f",
     )
     o_h1 = st.number_input(
-        "Handikap 1", min_value=0.0, step=0.01, format="%.2f"
+        "Handikap 1",
+        min_value=0.0,
+        value=form_vals["h1"],
+        step=0.01,
+        format="%.2f",
     )
 
   yorumla_btn = st.form_submit_button(
@@ -401,6 +516,20 @@ with st.form("oran_yorum_formu"):
   )
 
 if yorumla_btn:
+  st.session_state.oran_form_degerleri = {
+      "ms1": float(o_ms1),
+      "ms0": float(o_ms0),
+      "ms2": float(o_ms2),
+      "ev15": float(o_ev15),
+      "dep15": float(o_dep15),
+      "ust25": float(o_ust25),
+      "iy05": float(o_iy05),
+      "iy1": float(o_iy1),
+      "ust35": float(o_ust35),
+      "kg_var": float(o_kg_var),
+      "kg_yok": float(o_kg_yok),
+      "h1": float(o_h1),
+  }
   girilen_oranlar = {
       "ms1": o_ms1 if o_ms1 > 1.0 else None,
       "ms0": o_ms0 if o_ms0 > 1.0 else None,
