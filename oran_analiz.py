@@ -26,6 +26,7 @@ if "oran_form_degerleri" not in st.session_state:
         "ust25": 0.0,
         "iy05": 0.0,
         "iy1": 0.0,
+        "iy2": 0.0,
         "ust35": 0.0,
         "kg_var": 0.0,
         "kg_yok": 0.0,
@@ -185,12 +186,16 @@ def hedef_bahis_yuzdeleri_hesapla(oranlar):
             "yorum": ", ".join(detay) if detay else "Doğrudan MS 1 oran karşılığı",
         })
 
+    # 3. MS 2 BLOĞUNUN İÇİNE EKLE:
     if ms2:
         p = baz_yuzde(ms2)
         detay = []
         if 1.40 <= ms2 <= 1.80:
             p += 5
             detay.append(f"MS 2 ({ms2}) deplasman kalite farkını yansıtıyor")
+        if iy2 and 1.85 <= iy2 <= 2.30:  # <-- 3. BURAYA EKLE
+            p += 5
+            detay.append(f"İY 2 ({iy2}) ilk yarıdan üstünlük sinyali veriyor")
         if dep15 and 1.45 <= dep15 <= 1.75:
             p += 6
             detay.append(f"Dep 1.5 Üst ({dep15}) en az 2 golle galibiyeti destekliyor")
@@ -516,6 +521,7 @@ with st.form("oran_yorum_formu"):
         o_ust35 = st.number_input("3.5 Üst", min_value=0.0, value=form_vals["ust35"], step=0.01, format="%.2f")
         o_iy1 = st.number_input("İY 1", min_value=0.0, value=form_vals["iy1"], step=0.01, format="%.2f")
         o_cs1x = st.number_input("ÇŞ 1-X", min_value=0.0, value=form_vals["cs1x"], step=0.01, format="%.2f")
+        o_iy2 = st.number_input("İY 2", min_value=0.0, value=form_vals["iy2"], step=0.01, format="%.2f")
 
     yorumla_btn = st.form_submit_button("🎯 İhtimalleri Hesapla ve En Güvenilirleri Sun", use_container_width=True, type="primary")
 
