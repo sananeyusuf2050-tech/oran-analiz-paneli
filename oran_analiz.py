@@ -18,22 +18,11 @@ if "oran_cek_mesaji" not in st.session_state:
     st.session_state.oran_cek_mesaji = None
 if "oran_form_degerleri" not in st.session_state:
     st.session_state.oran_form_degerleri = {
-        "ms1": 0.0,
-        "ms0": 0.0,
-        "ms2": 0.0,
-        "ev15": 0.0,
-        "dep15": 0.0,
-        "ust25": 0.0,
-        "iy05": 0.0,
-        "iy1": 0.0,
-        "iy2": 0.0,
-        "ust35": 0.0,
-        "kg_var": 0.0,
-        "kg_yok": 0.0,
-        "h1": 0.0,
-        "h2": 0.0,
-        "cs1x": 0.0,
-        "iy15": 0.0,
+        "ms1": 0.0, "ms0": 0.0, "ms2": 0.0,
+        "iy1": 0.0, "iy2": 0.0, "cs1x": 0.0,
+        "ev15": 0.0, "dep15": 0.0, "iy05": 0.0,
+        "iy15": 0.0, "ust25": 0.0, "ust35": 0.0,
+        "kg_var": 0.0, "kg_yok": 0.0, "h1": 0.0, "h2": 0.0,
     }
 
 
@@ -43,7 +32,7 @@ def takim_aday_maclarini_ara(takim_adi_sorgu, limit=5):
         return "warning", "⚠️ Lütfen en az 2 harfli bir takım adı girin.", []
     return (
         "info",
-        f"ℹ️ '{q}' için maç arama hazır; oran çekme kaynağı bağlandığında aday maçlar burada listelenecek.",
+        f"ℹ️ '{q}' için maç arama hazır; oran kaynağı bağlandığında listelenecek.",
         [],
     )
 
@@ -51,7 +40,7 @@ def takim_aday_maclarini_ara(takim_adi_sorgu, limit=5):
 def oranlari_otomatik_cek(mac_bilgi):
     return (
         "info",
-        f"ℹ️ {mac_bilgi['ev_adi']} vs {mac_bilgi['dep_adi']} için otomatik oran çekme kaynağı henüz bağlanmadı; oranları aşağıdan manuel girebilirsin.",
+        f"ℹ️ {mac_bilgi['ev_adi']} vs {mac_bilgi['dep_adi']} için otomatik oran çekme henüz bağlı değil.",
         {},
     )
 
@@ -66,6 +55,7 @@ def hedef_bahis_yuzdeleri_hesapla(oranlar):
     iy05 = oranlar.get("iy05")
     iy15 = oranlar.get("iy15")
     iy1 = oranlar.get("iy1")
+    iy2 = oranlar.get("iy2")
     kg_var = oranlar.get("kg_var")
     kg_yok = oranlar.get("kg_yok")
     h1 = oranlar.get("h1")
@@ -113,6 +103,9 @@ def hedef_bahis_yuzdeleri_hesapla(oranlar):
         if ms2 and 1.45 <= ms2 <= 1.85:
             p += 6
             detay.append(f"MS 2 ({ms2}) net deplasman favorisi")
+        if iy2 and 1.85 <= iy2 <= 2.30:
+            p += 5
+            detay.append(f"İY 2 ({iy2}) deplasmanın erken baskısını doğruluyor")
         if ust25 and 1.50 <= ust25 <= 1.75:
             p += 5
             detay.append(f"2.5 Üst ({ust25}) maçta gol sinyali veriyor")
@@ -186,14 +179,13 @@ def hedef_bahis_yuzdeleri_hesapla(oranlar):
             "yorum": ", ".join(detay) if detay else "Doğrudan MS 1 oran karşılığı",
         })
 
-    # 3. MS 2 BLOĞUNUN İÇİNE EKLE:
     if ms2:
         p = baz_yuzde(ms2)
         detay = []
         if 1.40 <= ms2 <= 1.80:
             p += 5
             detay.append(f"MS 2 ({ms2}) deplasman kalite farkını yansıtıyor")
-        if iy2 and 1.85 <= iy2 <= 2.30:  # <-- 3. BURAYA EKLE
+        if iy2 and 1.85 <= iy2 <= 2.30:
             p += 5
             detay.append(f"İY 2 ({iy2}) ilk yarıdan üstünlük sinyali veriyor")
         if dep15 and 1.45 <= dep15 <= 1.75:
@@ -226,6 +218,7 @@ def oranlari_analiz_et_ve_oner(oranlar):
     iy05 = oranlar.get("iy05")
     iy15 = oranlar.get("iy15")
     iy1 = oranlar.get("iy1")
+    iy2 = oranlar.get("iy2")
     h1 = oranlar.get("h1")
     h2 = oranlar.get("h2")
     cs1x = oranlar.get("cs1x")
@@ -239,18 +232,19 @@ def oranlari_analiz_et_ve_oner(oranlar):
         ("ms1", "MS 1 (Ev Kazanır)", ms1),
         ("ms0", "MS 0 (Beraberlik)", ms0),
         ("ms2", "MS 2 (Dep Kazanır)", ms2),
-        ("iy05", "İY 0.5 Üst", iy05),
-        ("iy15", "İY 1.5 Üst", iy15),
         ("iy1", "İY 1 (İlk Yarı Ev)", iy1),
+        ("iy2", "İY 2 (İlk Yarı Dep)", iy2),
+        ("cs1x", "Çifte Şans 1-X", cs1x),
         ("ev15", "Ev Sahibi 1.5 Üst", ev15),
         ("dep15", "Deplasman 1.5 Üst", dep15),
+        ("iy05", "İY 0.5 Üst", iy05),
+        ("iy15", "İY 1.5 Üst", iy15),
         ("ust25", "MS 2.5 Üst", ust25),
         ("ust35", "MS 3.5 Üst", ust35),
         ("kg_var", "Karşılıklı Gol Var", kg_var),
         ("kg_yok", "Karşılıklı Gol Yok", kg_yok),
-        ("h1", "Handikap 1 (-1)", h1),
-        ("h2", "Handikap 2 (+1)", h2),
-        ("cs1x", "Çifte Şans 1-X", cs1x),
+        ("h1", "Handikap 1 (Ev -1)", h1),
+        ("h2", "Handikap 2 (Dep -1)", h2),
     ]
 
     aktif_secenekler = []
@@ -273,7 +267,7 @@ def oranlari_analiz_et_ve_oner(oranlar):
         kod = item["kod"]
         yuzde = item["yuzde"]
         puan = yuzde
-        nedenler = [f"Kurum bu sonuca doğrudan <b>%{yuzde}</b> gerçekleşme ihtimali veriyor"]
+        nedenler = [f"Kurum bu sonuca doğrudan <b>%{yuzde}</b> ihtimal veriyor"]
 
         if kod == "ev15":
             if ms1 and ms1 <= 1.60:
@@ -284,18 +278,21 @@ def oranlari_analiz_et_ve_oner(oranlar):
                 nedenler.append(f"2.5 Üst ({ust25}) gol beklentisini teyit ediyor")
             if h1 and h1 <= 2.20:
                 puan += 4
-                nedenler.append(f"Handikap 1 ({h1}) oranı en az 2 farkı destekliyor")
+                nedenler.append(f"Handikap 1 ({h1}) en az 2 farkı destekliyor")
             if kg_var and kg_var <= 1.80 and ms1 and ms1 <= 1.60:
                 puan += 3
-                nedenler.append("KG Var uyumu nedeniyle ev sahibinin kazanması için en az 2 gol atması şart")
+                nedenler.append("KG Var uyumu nedeniyle ev sahibine en az 2 gol şart")
 
         elif kod == "dep15":
             if ms2 and ms2 <= 1.85:
                 puan += 5
                 nedenler.append(f"MS 2 ({ms2}) deplasman favori konumunu destekliyor")
+            if iy2 and iy2 <= 2.30:
+                puan += 4
+                nedenler.append(f"İY 2 ({iy2}) deplasmanın erken baskısını doğruluyor")
             if ust25 and ust25 <= 1.75:
                 puan += 4
-                nedenler.append(f"2.5 Üst ({ust25}) maçta gol potansiyelini onaylıyor")
+                nedenler.append(f"2.5 Üst ({ust25}) gol potansiyelini onaylıyor")
             if kg_var and kg_var <= 1.75:
                 puan += 4
                 nedenler.append(f"KG Var ({kg_var}) deplasmana 2 gol şartı koyuyor")
@@ -303,13 +300,13 @@ def oranlari_analiz_et_ve_oner(oranlar):
         elif kod == "ust25":
             if kg_var and kg_var <= 1.65:
                 puan += 5
-                nedenler.append(f"KG Var ({kg_var}) güçlü olduğu için tek golle 2.5 Üst kilidi açılabilir")
+                nedenler.append(f"KG Var ({kg_var}) güçlü; tek golle 2.5 Üst açılabilir")
             if ev15 and ev15 <= 1.55:
                 puan += 4
-                nedenler.append(f"Ev 1.5 Üst ({ev15}) tek başına 2 golü sırtlamaya aday")
+                nedenler.append(f"Ev 1.5 Üst ({ev15}) tek başına 2 golü sırtlayabilir")
             if iy05 and iy05 <= 1.28:
                 puan += 3
-                nedenler.append(f"İY 0.5 Üst ({iy05}) erken gol ve yüksek tempo sinyali veriyor")
+                nedenler.append(f"İY 0.5 Üst ({iy05}) erken gol ve tempo sinyali")
 
         elif kod == "ust35":
             if ust25 and ust25 <= 1.48:
@@ -331,6 +328,9 @@ def oranlari_analiz_et_ve_oner(oranlar):
                 nedenler.append(f"ÇŞ 1-X ({cs1x}) deplasmana şans tanımıyor")
 
         elif kod == "ms2":
+            if iy2 and iy2 <= 2.30:
+                puan += 4
+                nedenler.append(f"İY 2 ({iy2}) ilk yarıdan deplasman üstünlüğü sinyali")
             if dep15 and dep15 <= 1.75:
                 puan += 5
                 nedenler.append(f"Dep 1.5 Üst ({dep15}) hata payını azaltıyor")
@@ -343,7 +343,6 @@ def oranlari_analiz_et_ve_oner(oranlar):
 
         item["guven_puani"] = puan
         item["gerekce"] = ". ".join(nedenler) + "."
-
     sirali_ihtimal = sorted(aktif_secenekler, key=lambda x: x["yuzde"], reverse=True)
     satirlar_html = ""
     for s in sirali_ihtimal:
@@ -390,16 +389,15 @@ def oranlari_analiz_et_ve_oner(oranlar):
     ozet_not = "Oranlar birbirini matematiksel olarak destekliyor; en yüksek olasılıklı seçenekler yukarıda sıralandı."
     if ms1 and ms1 <= 1.45 and kg_var and kg_var <= 1.55 and ust25 and ust25 <= 1.55:
         ozet_not = (
-            "🎯 <b>Maçın Gerçek Karakteri:</b> Ev sahibi ağır favori olsa da kurum karşılıklı golü (KG Var) çok ciddi fiyatlamış. "
-            "Bu tablo klasik bir <b>2-1 / 3-1</b> senaryosudur; taraf bahsi yerine <b>gol odaklı tercihler</b> (Ev 1.5 Üst / 2.5 Üst) çok daha korunaklıdır."
+            "🎯 <b>Maçın Gerçek Karakteri:</b> Ev sahibi ağır favori olsa da kurum karşılıklı golü (KG Var) ciddi fiyatlamış. "
+            "Klasik bir <b>2-1 / 3-1</b> senaryosu; <b>gol odaklı tercihler</b> (Ev 1.5 Üst / 2.5 Üst) çok daha korunaklıdır."
         )
     elif ms1 and ms1 <= 1.50 and kg_yok and kg_yok <= 1.65 and ev15 and ev15 <= 1.55:
         ozet_not = (
-            "🎯 <b>Maçın Gerçek Karakteri:</b> Kurum ev sahibinin kalesini gole kapatarak <b>2-0 veya 3-0</b> gibi net bir skorla kazanmasını bekliyor. "
-            "Ev sahibi merkezli seçenekler uyumlu."
+            "🎯 <b>Maçın Gerçek Karakteri:</b> Kurum ev sahibinin gol yemeden <b>2-0 veya 3-0</b> kazanmasını bekliyor."
         )
     elif ust25 and ust25 >= 2.05 and iy05 and iy05 >= 1.40:
-        ozet_not = "🎯 <b>Maçın Gerçek Karakteri:</b> Oranlar kilitli, düşük tempolu ve tek golün maçı belirleyebileceği kısır bir mücadeleye işaret ediyor."
+        ozet_not = "🎯 <b>Maçın Gerçek Karakteri:</b> Oranlar kilitli, düşük tempolu ve kısır bir mücadeleye işaret ediyor."
 
     return (
         '<div style="background:#0f172a; color:#f8fafc; border-radius:12px; padding:14px; margin-top:12px; border:1px solid #334155;">'
@@ -413,7 +411,7 @@ def oranlari_analiz_et_ve_oner(oranlar):
         "</div>"
     )
 st.markdown("<h3 style='text-align:center;'>⚖️ Oran Olasılık & Güvenilir Bahis Motoru</h3>", unsafe_allow_html=True)
-st.caption("Takımı ara, maçı seç ve oranları analiz et; sistem kurumun verdiği % ihtimalleri ve en güvenilir tercihleri çıkarsın.")
+st.caption("Takımı ara, maçı seç ve oranları analiz et; sistem % ihtimalleri ve en güvenilir tercihleri çıkarsın.")
 
 with st.form("arama_formu"):
     takim_input = st.text_input("Takım Adı Girin", placeholder="Örn: Galatasaray, Beşiktaş, Jong AZ...")
@@ -502,63 +500,68 @@ if st.session_state.oran_cek_mesaji:
 form_vals = st.session_state.oran_form_degerleri
 
 with st.form("oran_yorum_formu"):
-    c1, c2, c3 = st.columns(3)
-    with c1:
+    st.markdown("##### 🏆 Taraf & İlk Yarı Marketleri")
+    r1_1, r1_2, r1_3 = st.columns(3)
+    with r1_1:
         o_ms1 = st.number_input("MS 1", min_value=0.0, value=form_vals["ms1"], step=0.01, format="%.2f")
+        o_iy1 = st.number_input("İY 1", min_value=0.0, value=form_vals["iy1"], step=0.01, format="%.2f")
+    with r1_2:
+        o_ms0 = st.number_input("MS 0", min_value=0.0, value=form_vals["ms0"], step=0.01, format="%.2f")
+        o_iy2 = st.number_input("İY 2", min_value=0.0, value=form_vals["iy2"], step=0.01, format="%.2f")
+    with r1_3:
+        o_ms2 = st.number_input("MS 2", min_value=0.0, value=form_vals["ms2"], step=0.01, format="%.2f")
+        o_cs1x = st.number_input("ÇŞ 1-X", min_value=0.0, value=form_vals["cs1x"], step=0.01, format="%.2f")
+
+    st.markdown("##### ⚽ Gol & Karşılıklı Gol Marketleri")
+    r2_1, r2_2, r2_3 = st.columns(3)
+    with r2_1:
         o_ev15 = st.number_input("Ev 1.5 Üst", min_value=0.0, value=form_vals["ev15"], step=0.01, format="%.2f")
         o_iy05 = st.number_input("İY 0.5 Üst", min_value=0.0, value=form_vals["iy05"], step=0.01, format="%.2f")
         o_kg_var = st.number_input("KG Var", min_value=0.0, value=form_vals["kg_var"], step=0.01, format="%.2f")
-        o_h1 = st.number_input("Handikap 1", min_value=0.0, value=form_vals["h1"], step=0.01, format="%.2f")
-    with c2:
-        o_ms0 = st.number_input("MS 0", min_value=0.0, value=form_vals["ms0"], step=0.01, format="%.2f")
+    with r2_2:
         o_dep15 = st.number_input("Dep 1.5 Üst", min_value=0.0, value=form_vals["dep15"], step=0.01, format="%.2f")
         o_iy15 = st.number_input("İY 1.5 Üst", min_value=0.0, value=form_vals["iy15"], step=0.01, format="%.2f")
         o_kg_yok = st.number_input("KG Yok", min_value=0.0, value=form_vals["kg_yok"], step=0.01, format="%.2f")
-        o_h2 = st.number_input("Handikap 2", min_value=0.0, value=form_vals["h2"], step=0.01, format="%.2f")
-    with c3:
-        o_ms2 = st.number_input("MS 2", min_value=0.0, value=form_vals["ms2"], step=0.01, format="%.2f")
+    with r2_3:
         o_ust25 = st.number_input("2.5 Üst", min_value=0.0, value=form_vals["ust25"], step=0.01, format="%.2f")
         o_ust35 = st.number_input("3.5 Üst", min_value=0.0, value=form_vals["ust35"], step=0.01, format="%.2f")
-        o_iy1 = st.number_input("İY 1", min_value=0.0, value=form_vals["iy1"], step=0.01, format="%.2f")
-        o_cs1x = st.number_input("ÇŞ 1-X", min_value=0.0, value=form_vals["cs1x"], step=0.01, format="%.2f")
-        o_iy2 = st.number_input("İY 2", min_value=0.0, value=form_vals["iy2"], step=0.01, format="%.2f")
+        st.write("")
+
+    st.markdown("##### 🛡️ Handikap Marketleri")
+    r3_1, r3_2 = st.columns(2)
+    with r3_1:
+        o_h1 = st.number_input("Handikap 1 (Ev -1)", min_value=0.0, value=form_vals["h1"], step=0.01, format="%.2f")
+    with r3_2:
+        o_h2 = st.number_input("Handikap 2 (Dep -1)", min_value=0.0, value=form_vals["h2"], step=0.01, format="%.2f")
 
     yorumla_btn = st.form_submit_button("🎯 İhtimalleri Hesapla ve En Güvenilirleri Sun", use_container_width=True, type="primary")
 
 if yorumla_btn:
     st.session_state.oran_form_degerleri = {
-        "ms1": float(o_ms1),
-        "ms0": float(o_ms0),
-        "ms2": float(o_ms2),
-        "ev15": float(o_ev15),
-        "dep15": float(o_dep15),
-        "ust25": float(o_ust25),
-        "iy05": float(o_iy05),
-        "iy15": float(o_iy15),
-        "iy1": float(o_iy1),
-        "ust35": float(o_ust35),
-        "kg_var": float(o_kg_var),
-        "kg_yok": float(o_kg_yok),
-        "h1": float(o_h1),
-        "h2": float(o_h2),
-        "cs1x": float(o_cs1x),
+        "ms1": float(o_ms1), "ms0": float(o_ms0), "ms2": float(o_ms2),
+        "iy1": float(o_iy1), "iy2": float(o_iy2), "cs1x": float(o_cs1x),
+        "ev15": float(o_ev15), "dep15": float(o_dep15), "iy05": float(o_iy05),
+        "iy15": float(o_iy15), "ust25": float(o_ust25), "ust35": float(o_ust35),
+        "kg_var": float(o_kg_var), "kg_yok": float(o_kg_yok),
+        "h1": float(o_h1), "h2": float(o_h2),
     }
     girilen_oranlar = {
         "ms1": o_ms1 if o_ms1 > 1.0 else None,
         "ms0": o_ms0 if o_ms0 > 1.0 else None,
         "ms2": o_ms2 if o_ms2 > 1.0 else None,
-        "ust25": o_ust25 if o_ust25 > 1.0 else None,
-        "ust35": o_ust35 if o_ust35 > 1.0 else None,
-        "kg_var": o_kg_var if o_kg_var > 1.0 else None,
-        "kg_yok": o_kg_yok if o_kg_yok > 1.0 else None,
+        "iy1": o_iy1 if o_iy1 > 1.0 else None,
+        "iy2": o_iy2 if o_iy2 > 1.0 else None,
+        "cs1x": o_cs1x if o_cs1x > 1.0 else None,
         "ev15": o_ev15 if o_ev15 > 1.0 else None,
         "dep15": o_dep15 if o_dep15 > 1.0 else None,
         "iy05": o_iy05 if o_iy05 > 1.0 else None,
         "iy15": o_iy15 if o_iy15 > 1.0 else None,
-        "iy1": o_iy1 if o_iy1 > 1.0 else None,
+        "ust25": o_ust25 if o_ust25 > 1.0 else None,
+        "ust35": o_ust35 if o_ust35 > 1.0 else None,
+        "kg_var": o_kg_var if o_kg_var > 1.0 else None,
+        "kg_yok": o_kg_yok if o_kg_yok > 1.0 else None,
         "h1": o_h1 if o_h1 > 1.0 else None,
         "h2": o_h2 if o_h2 > 1.0 else None,
-        "cs1x": o_cs1x if o_cs1x > 1.0 else None,
     }
     if secilen_mac_bilgi:
         st.markdown(f"<div style='font-size:14px; font-weight:700; margin-top:8px;'>⚽ {secilen_mac_bilgi['ev_adi']} vs {secilen_mac_bilgi['dep_adi']}</div>", unsafe_allow_html=True)
